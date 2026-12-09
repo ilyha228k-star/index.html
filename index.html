@@ -850,114 +850,202 @@ body.no-motion *,body.no-motion *::before,body.no-motion *::after {
 
   </main>
 </div>
-
 <script>
 "use strict";
 
-/* CONFIG */
+/* =========================
+   NEXUS AI — MAIN SCRIPT
+========================= */
 
 const API_BASE = "https://index-html-mg77.onrender.com";
-
 const $ = id => document.getElementById(id);
 
 const defaults = {
-  theme:"liquid",
-  color:"red",
-  effect:"aurora",
-  intensity:55,
-  motion:"on",
-  mode:"quick"
+  theme: "liquid",
+  color: "red",
+  effect: "aurora",
+  intensity: 55,
+  motion: "on"
 };
-
-let settings = {...defaults};
-let notes = [];
-let busy = false;
-let conversation = [];
-
-/* COLORS */
 
 const colors = {
-  red:["#ff4058","#ff8290"],
-  violet:["#8878ff","#b5aaff"],
-  cyan:["#36bfce","#83e5ed"],
-  green:["#35bd88","#83e5bd"],
-  orange:["#ff923d","#ffc08c"]
+  red: ["#ff4058", "#ff8290"],
+  violet: ["#8878ff", "#b5aaff"],
+  cyan: ["#36bfce", "#83e5ed"],
+  green: ["#35bd88", "#83e5bd"],
+  orange: ["#ff923d", "#ffc08c"]
 };
 
-/* STORAGE */
+let settings = { ...defaults };
+let notes = [];
+let busy = false;
+let animationFrame = null;
+
+/* =========================
+   ANIMATIONS
+========================= */
+
+const animationStyle = document.createElement("style");
+
+animationStyle.textContent = `
+.typing {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  color:var(--muted);
+  font-size:12px;
+  padding:12px;
+  animation:appear .25s ease;
+}
+
+.thinking-dots {
+  display:flex;
+  gap:4px;
+}
+
+.thinking-dots span {
+  width:5px;
+  height:5px;
+  border-radius:50%;
+  background:var(--accent);
+  animation:thinking 1.2s infinite ease-in-out;
+}
+
+.thinking-dots span:nth-child(2) {
+  animation-delay:.2s;
+}
+
+.thinking-dots span:nth-child(3) {
+  animation-delay:.4s;
+}
+
+@keyframes thinking {
+  0%,60%,100% {
+    transform:translateY(0);
+    opacity:.35;
+  }
+  30% {
+    transform:translateY(-5px);
+    opacity:1;
+  }
+}
+`;
+
+document.head.appendChild(animationStyle);
+
+/* =========================
+   STORAGE
+========================= */
 
 function loadStorage() {
   try {
-    const saved = JSON.parse(localStorage.getItem("nexus_settings"));
-    if(saved) settings = {...defaults,...saved};
+    const savedSettings = JSON.parse(
+      localStorage.getItem("nexus_settings")
+    );
 
-    const savedNotes = JSON.parse(localStorage.getItem("nexus_notes"));
-    if(Array.isArray(savedNotes)) notes = savedNotes;
-  } catch(e) {
-    console.log("Storage unavailable");
+    if (savedSettings && typeof savedSettings === "object") {
+      settings = { ...defaults, ...savedSettings };
+    }
+
+    const savedNotes = JSON.parse(
+      localStorage.getItem("nexus_notes")
+    );
+
+    if (Array.isArray(savedNotes)) {
+      notes = savedNotes;
+    }
+  } catch (error) {
+    console.warn("Storage error:", error);
   }
 }
 
 function saveSettings() {
-  localStorage.setItem("nexus_settings",JSON.stringify(settings));
+  try {
+    localStorage.setItem(
+      "nexus_settings",
+      JSON.stringify(settings)
+    );
+  } catch (error) {
+    console.warn(error);
+  }
 }
 
 function saveNotes() {
-  localStorage.setItem("nexus_notes",JSON.stringify(notes));
+  try {
+    localStorage.setItem(
+      "nexus_notes",
+      JSON.stringify(notes)
+    );
+  } catch (error) {
+    console.warn(error);
+  }
 }
 
-/* THEME */
+/* =========================
+   THEME
+========================= */
 
 function updateSelectedButtons() {
-  document.querySelectorAll("[data-theme]").forEach(b =>
-    b.classList.toggle("selected",b.dataset.theme===settings.theme)
-  );
+  document.querySelectorAll("[data-theme]").forEach(button => {
+    button.classList.toggle(
+      "selected",
+      button.dataset.theme === settings.theme
+    );
+  });
 
-  document.querySelectorAll("[data-color]").forEach(b =>
-    b.classList.toggle("selected",b.dataset.color===settings.color)
-  );
+  document.querySelectorAll("[data-color]").forEach(button => {
+    button.classList.toggle(
+      "selected",
+      button.dataset.color === settings.color
+    );
+  });
 
-  document.querySelectorAll("[data-effect]").forEach(b =>
-    b.classList.toggle("selected",b.dataset.effect===settings.effect)
-  );
+  document.querySelectorAll("[data-effect]").forEach(button => {
+    button.classList.toggle(
+      "selected",
+      button.dataset.effect === settings.effect
+    );
+  });
 
-  document.querySelectorAll("[data-motion]").forEach(b =>
-    b.classList.toggle("selected",b.dataset.motion===settings.motion)
-  );
+  document.querySelectorAll("[data-motion]").forEach(button => {
+    button.classList.toggle(
+      "selected",
+      button.dataset.motion === settings.motion
+    );
+  });
 
-  document.querySelectorAll("[data-mode]").forEach(b =>
-    b.classList.toggle("selected",b.dataset.mode===settings.mode)
-  );
-
-  $("intensity").value = settings.intensity;
+  if ($("intensity")) {
+    $("intensity").value = settings.intensity;
+  }
 }
 
 function applyTheme() {
-  const [a,b] = colors[settings.color] || colors.red;
-
-  document.documentElement.style.setProperty("--accent",a);
-  document.documentElement.style.setProperty("--accent2",b);
+  const selectedColor = colors[settings.color] || colors.red;
+  const [accent, accent2] = selectedColor;
 
   const themes = {
-    liquid:["#090a10","#11131d","#191c29"],
-    frost:["#101923","#172533","#223548"],
-    darkglass:["#08090d","#101116","#1b1d26"],
-    pureblack:["#000000","#090909","#151515"]
+    liquid: ["#090a10", "#11131d", "#191c29"],
+    frost: ["#101923", "#172533", "#223548"],
+    darkglass: ["#08090d", "#101116", "#1b1d26"],
+    pureblack: ["#000000", "#090909", "#151515"]
   };
 
   const theme = themes[settings.theme] || themes.liquid;
 
-  document.documentElement.style.setProperty("--bg",theme[0]);
-  document.documentElement.style.setProperty("--panel",theme[1]);
-  document.documentElement.style.setProperty("--panel2",theme[2]);
+  document.documentElement.style.setProperty("--bg", theme[0]);
+  document.documentElement.style.setProperty("--panel", theme[1]);
+  document.documentElement.style.setProperty("--panel2", theme[2]);
+  document.documentElement.style.setProperty("--accent", accent);
+  document.documentElement.style.setProperty("--accent2", accent2);
 
-  const rgb = parseInt(a.slice(1),16);
+  const rgb = parseInt(accent.slice(1), 16);
   const r = (rgb >> 16) & 255;
   const g = (rgb >> 8) & 255;
-  const bl = rgb & 255;
+  const b = rgb & 255;
 
   document.documentElement.style.setProperty(
-    "--glow",`rgba(${r},${g},${bl},.25)`
+    "--glow",
+    `rgba(${r},${g},${b},.25)`
   );
 
   document.body.classList.toggle(
@@ -969,70 +1057,104 @@ function applyTheme() {
   saveSettings();
 }
 
-/* NAVIGATION */
+/* =========================
+   NAVIGATION
+========================= */
 
 function showView(viewId) {
-  document.querySelectorAll(".view").forEach(v =>
-    v.classList.toggle("active",v.id===viewId)
-  );
+  document.querySelectorAll(".view").forEach(view => {
+    view.classList.toggle("active", view.id === viewId);
+  });
 
-  document.querySelectorAll(".nav-btn").forEach(b =>
-    b.classList.toggle("active",b.dataset.view===viewId)
-  );
+  document.querySelectorAll(".nav-btn").forEach(button => {
+    button.classList.toggle(
+      "active",
+      button.dataset.view === viewId
+    );
+  });
 
   const names = {
-    chatView
-	  :"Новый чат",
-    toolsView:"Инструменты",
-    modelsView:"AI Models",
-    settingsView:"Настройки"
+    chatView: "Новый чат",
+    toolsView: "Инструменты",
+    modelsView: "AI Models",
+    settingsView: "Настройки"
   };
 
   $("pageName").textContent = names[viewId] || "NEXUS AI";
 
   $("composerWrap").style.display =
-    viewId==="chatView" ? "block" : "none";
+    viewId === "chatView" ? "block" : "none";
 
   $("sidebar").classList.remove("open");
 }
 
-/* NAVIGATION */
-
 document.querySelectorAll("[data-view]").forEach(button => {
-  button.addEventListener("click",() => showView(button.dataset.view));
+  button.addEventListener("click", () => {
+    showView(button.dataset.view);
+  });
 });
 
-$("menuBtn").addEventListener("click",() => {
+$("menuBtn").addEventListener("click", () => {
   $("sidebar").classList.toggle("open");
 });
 
-/* CHAT */
+/* =========================
+   CHAT MESSAGES
+========================= */
 
-function addMessage(role,text) {
+function addMessage(role, text) {
   const message = document.createElement("div");
   message.className = "message " + role;
 
   const avatar = document.createElement("div");
   avatar.className = "avatar";
-  avatar.textContent = role==="user" ? "U" : "N";
+  avatar.textContent = role === "user" ? "U" : "N";
 
   const bubble = document.createElement("div");
   bubble.className = "bubble";
-  bubble.textContent = text;
+  bubble.textContent = String(text);
 
-  message.append(avatar,bubble);
+  message.append(avatar, bubble);
   $("chat").appendChild(message);
 
-  $("chat").scrollIntoView({block:"end",behavior:"smooth"});
+  const content = document.querySelector(".content");
+  content.scrollTop = content.scrollHeight;
 }
 
+function createThinking() {
+  const typing = document.createElement("div");
+  typing.className = "typing";
+
+  const text = document.createElement("span");
+  text.textContent = "NEXUS AI думает";
+
+  const dots = document.createElement("div");
+  dots.className = "thinking-dots";
+
+  for (let i = 0; i < 3; i++) {
+    dots.appendChild(document.createElement("span"));
+  }
+
+  typing.append(text, dots);
+  $("chat").appendChild(typing);
+
+  const content = document.querySelector(".content");
+  content.scrollTop = content.scrollHeight;
+
+  return typing;
+}
+
+/* =========================
+   GEMINI CONNECTION
+========================= */
+
 async function sendMessage() {
-  if(busy) return;
+  if (busy) return;
 
   const prompt = $("prompt");
   const message = prompt.value.trim();
 
-  if(!message) return;
+  if (!message) return;
 
   busy = true;
   $("sendBtn").disabled = true;
@@ -1042,184 +1164,246 @@ async function sendMessage() {
   $("agentTitle").style.display = "none";
   $("suggestions").style.display = "none";
 
-  addMessage("user",message);
+  addMessage("user", message);
   prompt.value = "";
 
-  const typing = document.createElement("div");
-  typing.className = "typing";
-  typing.textContent = "NEXUS AI думает...";
-  $("chat").appendChild(typing);
+  const typing = createThinking();
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 90000);
 
   try {
-    const response = await fetch(API_BASE + "/chat",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({message})
+    const response = await fetch(API_BASE + "/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        message: message
+      }),
+      signal: controller.signal
     });
 
-    if(!response.ok) throw new Error("HTTP " + response.status);
+    if (!response.ok) {
+      throw new Error("Server error: " + response.status);
+    }
 
     const data = await response.json();
+
     typing.remove();
 
-    if(data.success && data.reply) {
-      addMessage("assistant",data.reply);
+    if (data.success && data.reply) {
+      addMessage("assistant", data.reply);
     } else {
-      addMessage("assistant","Сервер вернул неожиданный ответ.");
+      addMessage(
+        "assistant",
+        data.error || "Gemini вернул пустой ответ."
+      );
     }
-  } catch(error) {
-    typing.remove();
-    console.error(error);
-    addMessage("assistant","Не удалось подключиться к Gemini. Проверь Render Backend.");
-  }
 
-  busy = false;
-  $("sendBtn").disabled = false;
+  } catch (error) {
+    typing.remove();
+
+    console.error("NEXUS API:", error);
+
+    if (error.name === "AbortError") {
+      addMessage(
+        "assistant",
+        "Превышено время ожидания ответа. Попробуй ещё раз."
+      );
+    } else {
+      addMessage(
+        "assistant",
+        "Не удалось получить ответ от Gemini. Проверь подключение к серверу Render."
+      );
+    }
+
+  } finally {
+    clearTimeout(timeout);
+    busy = false;
+    $("sendBtn").disabled = false;
+    prompt.focus();
+  }
 }
 
-$("sendBtn").addEventListener("click",sendMessage);
+$("sendBtn").addEventListener("click", sendMessage);
 
-$("prompt").addEventListener("keydown",e => {
-  if(e.key==="Enter" && !e.shiftKey) {
-    e.preventDefault();
+$("prompt").addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
     sendMessage();
   }
 });
 
-/* NEW CHAT */
+/* =========================
+   NEW CHAT
+========================= */
 
 function newChat() {
+  if (busy) return;
+
   $("chat").innerHTML = "";
+
   $("hero").style.display = "";
   $("agents").style.display = "";
   $("agentTitle").style.display = "";
   $("suggestions").style.display = "";
+
   $("prompt").value = "";
+  $("pageName").textContent = "Новый чат";
+
+  showView("chatView");
 }
 
-$("newChatBtn").addEventListener("click",newChat);
+$("newChatBtn").addEventListener("click", newChat);
 
-/* SUGGESTIONS */
+/* =========================
+   SUGGESTIONS
+========================= */
 
 document.querySelectorAll("[data-prompt]").forEach(button => {
-  button.addEventListener("click",() => {
+  button.addEventListener("click", () => {
     $("prompt").value = button.dataset.prompt;
     sendMessage();
   });
 });
 
-/* CALCULATOR */
+/* =========================
+   CALCULATOR
+========================= */
 
-$("calcBtn").addEventListener("click",() => {
+$("calcBtn").addEventListener("click", () => {
+  const expression = $("calcInput").value.trim();
+
   try {
-    const expression = $("calcInput").value.trim();
+    if (!expression) throw new Error();
 
-    if(!/^[0-9+\-*/().%\s]+$/.test(expression)) {
-      throw new Error("Недопустимое выражение");
+    if (!/^[0-9+\-*/().%\s]+$/.test(expression)) {
+      throw new Error();
     }
 
-    const result = Function('"use strict";return (' + expression + ')')();
+    const result = Function(
+      '"use strict"; return (' + expression + ')'
+    )();
 
-    if(!Number.isFinite(result)) throw new Error("Ошибка вычисления");
+    if (!Number.isFinite(result)) {
+      throw new Error();
+    }
 
     $("calcResult").textContent = "= " + result;
-  } catch(e) {
-    $("calcResult").textContent = "Проверь выражение";
+
+  } catch (error) {
+    $("calcResult").textContent = "Ошибка. Проверь выражение.";
   }
 });
 
-/* NOTES */
+/* =========================
+   NOTES
+========================= */
 
 function renderNotes() {
   const list = $("notesList");
   list.innerHTML = "";
 
-  notes.forEach((note,index) => {
+  notes.forEach((note, index) => {
     const item = document.createElement("div");
     item.className = "note-item";
 
-    const span = document.createElement("span");
-    span.textContent = note;
+    const text = document.createElement("span");
+    text.textContent = note;
 
     const remove = document.createElement("button");
     remove.className = "note-delete";
     remove.textContent = "✕";
 
-    remove.addEventListener("click",() => {
-      notes.splice(index,1);
+    remove.addEventListener("click", () => {
+      notes.splice(index, 1);
       saveNotes();
       renderNotes();
     });
 
-    item.append(span,remove);
+    item.append(text, remove);
     list.appendChild(item);
   });
 }
 
-$("noteBtn").addEventListener("click",() => {
+$("noteBtn").addEventListener("click", () => {
   const value = $("noteInput").value.trim();
-  if(!value) return;
+
+  if (!value) return;
 
   notes.unshift(value);
   $("noteInput").value = "";
+
   saveNotes();
   renderNotes();
 });
 
-$("clearNotes").addEventListener("click",() => {
+$("noteInput").addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    $("noteBtn").click();
+  }
+});
+
+$("clearNotes").addEventListener("click", () => {
   notes = [];
   saveNotes();
   renderNotes();
 });
 
-/* SETTINGS */
+/* =========================
+   SETTINGS
+========================= */
 
-document.querySelectorAll("[data-theme]").forEach(b => {
-  b.addEventListener("click",() => {
-    settings.theme = b.dataset.theme;
+document.querySelectorAll("[data-theme]").forEach(button => {
+  button.addEventListener("click", () => {
+    settings.theme = button.dataset.theme;
     applyTheme();
   });
 });
 
-document.querySelectorAll("[data-color]").forEach(b => {
-  b.addEventListener("click",() => {
-    settings.color = b.dataset.color;
+document.querySelectorAll("[data-color]").forEach(button => {
+  button.addEventListener("click", () => {
+    settings.color = button.dataset.color;
     applyTheme();
   });
 });
 
-document.querySelectorAll("[data-effect]").forEach(b => {
-  b.addEventListener("click",() => {
-    settings.effect = b.dataset.effect;
+document.querySelectorAll("[data-effect]").forEach(button => {
+  button.addEventListener("click", () => {
+    settings.effect = button.dataset.effect;
     applyTheme();
   });
 });
 
-document.querySelectorAll("[data-motion]").forEach(b => {
-  b.addEventListener("click",() => {
-    settings.motion = b.dataset.motion;
+document.querySelectorAll("[data-motion]").forEach(button => {
+  button.addEventListener("click", () => {
+    settings.motion = button.dataset.motion;
     applyTheme();
   });
 });
 
-document.querySelectorAll("[data-mode]").forEach(b => {
-  b.addEventListener("click",() => {
-    settings.mode = b.dataset.mode;
-    applyTheme();
-  });
-});
-
-$("intensity").addEventListener("input",e => {
-  settings.intensity = Number(e.target.value);
+$("intensity").addEventListener("input", event => {
+  settings.intensity = Number(event.target.value);
   saveSettings();
 });
 
-$("resetSettings").addEventListener("click",() => {
-  settings = {...defaults};
+$("resetSettings").addEventListener("click", () => {
+  settings = { ...defaults };
   applyTheme();
 });
 
-/* BACKGROUND */
+/* Удаляем демонстрационный режим Team */
+
+const modePanel = $("modeOptions")?.closest(".panel");
+
+if (modePanel) {
+  modePanel.remove();
+}
+
+/* =========================
+   BACKGROUND
+========================= */
 
 const canvas = $("fx");
 const ctx = canvas.getContext("2d");
@@ -1227,72 +1411,112 @@ const ctx = canvas.getContext("2d");
 let particles = [];
 
 function resizeCanvas() {
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-  particles = Array.from({length:45},() => ({
-    x:Math.random()*canvas.width,
-    y:Math.random()*canvas.height,
-    size:Math.random()*2+1,
-    speed:Math.random()*.35+.1
+  canvas.width = window.innerWidth * dpr;
+  canvas.height = window.innerHeight * dpr;
+
+  canvas.style.width = window.innerWidth + "px";
+  canvas.style.height = window.innerHeight + "px";
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  particles = Array.from({ length: 45 }, () => ({
+    x: Math.random() * window.innerWidth,
+    y: Math.random() * window.innerHeight,
+    size: Math.random() * 2 + 1,
+    speed: Math.random() * 0.35 + 0.1
   }));
 }
 
-window.addEventListener("resize",resizeCanvas);
-
 function drawBackground() {
-  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
 
-  if(settings.effect==="none" || settings.intensity===0) {
-    requestAnimationFrame(drawBackground);
-    return;
-  }
+  const intensity = settings.intensity / 100;
 
-  const intensity = settings.intensity/100;
-  const color = colors[settings.color][0];
+  if (settings.effect !== "none" && intensity > 0) {
+    const color = (colors[settings.color] || colors.red)[0];
 
-  if(settings.effect==="particles") {
-    particles.forEach(p => {
-      p.y -= p.speed;
+    if (settings.effect === "particles") {
+      particles.forEach(particle => {
+        particle.y -= particle.speed;
 
-      if(p.y<0) {
-        p.y = canvas.height;
-        p.x = Math.random()*canvas.width;
-      }
+        if (particle.y < 0) {
+          particle.y = window.innerHeight;
+          particle.x = Math.random() * window.innerWidth;
+        }
 
-      ctx.globalAlpha = intensity*.7;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
-      ctx.fill();
-    });
-  }
+        ctx.globalAlpha = intensity * 0.7;
+        ctx.fillStyle = color;
 
-  if(settings.effect==="aurora") {
-    const gradient = ctx.createRadialGradient(
-      canvas.width*.5,canvas.height*.35,0,
-      canvas.width*.5,canvas.height*.35,canvas.width*.7
-    );
+        ctx.beginPath();
+        ctx.arc(
+          particle.x,
+          particle.y,
+          particle.size,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      });
+    }
 
-    gradient.addColorStop(0,color);
-    gradient.addColorStop(1,"transparent");
+    if (settings.effect === "aurora") {
+      const gradient = ctx.createRadialGradient(
+        window.innerWidth * 0.5,
+        window.innerHeight * 0.35,
+        0,
+        window.innerWidth * 0.5,
+        window.innerHeight * 0.35,
+        window.innerWidth * 0.7
+      );
 
-    ctx.globalAlpha = intensity*.12;
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0,0,canvas.width,canvas.height);
+      gradient.addColorStop(0, color);
+      gradient.addColorStop(1, "transparent");
+
+      ctx.globalAlpha = intensity * 0.12;
+      ctx.fillStyle = gradient;
+      ctx.fillRect(
+        0,
+        0,
+        window.innerWidth,
+        window.innerHeight
+      );
+    }
   }
 
   ctx.globalAlpha = 1;
-  requestAnimationFrame(drawBackground);
+  animationFrame = requestAnimationFrame(drawBackground);
 }
-alert("JAVASCRIPT WORKS");
-/* START */
 
-loadStorage();
-applyTheme();
-renderNotes();
-resizeCanvas();
-drawBackground();
+window.addEventListener("resize", resizeCanvas);
+
+/* =========================
+   INITIALIZATION
+========================= */
+
+function init() {
+  loadStorage();
+  applyTheme();
+  renderNotes();
+
+  resizeCanvas();
+  drawBackground();
+
+  const footer = document.querySelector(".footer");
+
+  if (footer) {
+    footer.textContent =
+      "NEXUS AI • Искусственный интеллект. Может ошибаться — проверяй важную информацию.";
+  }
+
+  showView("chatView");
+
+  console.log("NEXUS AI initialized successfully.");
+}
+
+init();
+
 
 </script>
 </body>
