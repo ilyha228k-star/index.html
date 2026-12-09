@@ -960,4 +960,359 @@ const palettes = {
   red:["#ff4058","#ff8290"],
   violet:["#8878ff","#b5aaff"],
   cyan:["#36bfce","#83e5ed"],
-  green:["#35bd88",
+  green:["#35bd88","#83e5bd"],
+orange:["#ff923d","#ffc08c"]
+};
+
+/* НАСТРОЙКИ */
+
+function applySettings(){
+  const root = document.documentElement;
+  const palette = palettes[settings.color] || palettes.red;
+
+  root.style.setProperty("--accent",palette[0]);
+  root.style.setProperty("--accent2",palette[1]);
+  root.style.setProperty("--glow",palette[0] + "2b");
+
+  document.body.classList.toggle("compact",settings.density==="compact");
+  document.body.classList.toggle("no-motion",settings.motion==="off");
+  document.body.classList.toggle("subtle-motion",settings.motion==="subtle");
+
+  if(settings.theme==="black"){
+    root.style.setProperty("--bg","#000");
+    root.style.setProperty("--sidebar","#050505");
+    root.style.setProperty("--panel","#0b0b0b");
+    root.style.setProperty("--panel2","#141414");
+  }else{
+    root.style.setProperty("--bg","#0b0c10");
+    root.style.setProperty("--sidebar","#101116");
+    root.style.setProperty("--panel","#15161d");
+    root.style.setProperty("--panel2","#1b1c25");
+  }
+
+  document.querySelectorAll(".color-dot").forEach(btn=>{
+    btn.classList.toggle("selected",btn.dataset.color===settings.color);
+  });
+
+  $("themeSelect").value=settings.theme;
+  $("densitySelect").value=settings.density;
+  $("motionSelect").value=settings.motion;
+}
+
+try{
+  const saved=localStorage.getItem("nexusSettings");
+  if(saved) settings={...settings,...JSON.parse(saved)};
+  const savedNotes=localStorage.getItem("nexusNotes");
+  if(savedNotes) notes=JSON.parse(savedNotes);
+}catch(e){}
+
+function saveSettings(){
+  try{
+    localStorage.setItem("nexusSettings",JSON.stringify(settings));
+  }catch(e){}
+  applySettings();
+}
+
+/* НАВИГАЦИЯ */
+
+function switchView(view){
+  if(!$ (view)) return;
+
+  currentView=view;
+
+  document.querySelectorAll(".view").forEach(el=>{
+    el.classList.toggle("active",el.id===view);
+  });
+
+  document.querySelectorAll(".nav-btn").forEach(btn=>{
+    btn.classList.toggle("active",btn.dataset.view===view);
+  });
+
+  const names={
+    chatView:"New workspace",
+    toolsView:"Tools",
+    modelsView:"Models",
+    settingsView:"Settings"
+  };
+
+  $("pageName").textContent=names[view]||"NEXUS AI";
+  $("composerWrap").style.display=view==="chatView"?"block":"none";
+  $("sidebar").classList.remove("open");
+}
+
+/* ЧАТ */
+
+let busy=false;
+
+function addMessage(author,text,type="bot",meta=""){
+  const box=document.createElement("div");
+  box.className="message "+type;
+
+  const title=document.createElement("div");
+  title.className="message-author";
+  title.textContent=author;
+
+  const content=document.createElement("p");
+  content.textContent=text;
+
+  box.append(title,content);
+
+  if(meta){
+    const info=document.createElement("div");
+    info.className="message-meta";
+    info.textContent=meta;
+    box.appendChild(info);
+  }
+
+  $("chat").appendChild(box);
+  box.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+
+function getDemoAnswer(question,mode){
+  const q=question.toLowerCase();
+
+  if(q.includes("привет")||q.includes("здравств"))
+    return "Привет! Я NEXUS AI — демонстрационная многоагентная система. Пока API не подключены, но интерфейс уже работает.";
+
+  if(q.includes("сайт")||q.includes("html"))
+    return "РАЗРАБОТЧИК:\nОпределяет структуру сайта.\n\nCOORDINATOR:\nРазбивает задачу на этапы.\n\nREVIEWER:\nПроверяет результат.\n\nЭто демонстрация работы команды.";
+
+  if(q.includes("игр"))
+    return "GAME DESIGNER:\nПредлагает игровую концепцию.\n\nDEVELOPER:\nПланирует реализацию.\n\nREVIEWER:\nПроверяет механику.";
+
+  if(q.includes("анимац")||q.includes("хоррор"))
+    return "СЦЕНАРИСТ:\nСоздаёт сюжет и раскадровку.\n\nРЕЖИССЁР:\nОпределяет визуальный стиль.\n\nREVIEWER:\nПроверяет последовательность сцен.";
+
+  if(mode==="team")
+    return "COORDINATOR:\nАнализирует запрос.\n\nSPECIALISTS:\nРазделяют задачу на отдельные части.\n\nREVIEWER:\nПроверяет итоговый ответ.\n\nДемонстрационный режим: реальные модели пока не подключены.";
+
+  return "Я получил задачу: «"+question+"».\n\nNEXUS AI готовит демонстрационный ответ. Для настоящей генерации необходимо подключить API языковой модели.";
+}
+
+async function sendMessage(){
+  if(busy)return;
+
+  const input=$("prompt");
+  const question=input.value.trim();
+
+  if(!question)return;
+
+  busy=true;
+  $("sendBtn").disabled=true;
+
+  try{
+    input.value="";
+    input.style.height="auto";
+    $("hero").style.display="none";
+
+    addMessage("YOU",question,"user");
+
+    const mode=$("modeSelect").value;
+
+    const typing=document.createElement("div");
+    typing.className="message";
+    typing.innerHTML='<div class="message-author">NEXUS TEAM</div><div class="typing"><span></span><span></span><span></span></div>';
+
+    $("chat").appendChild(typing);
+
+    await new Promise(resolve=>setTimeout(resolve,mode==="team"?1400:700));
+
+    typing.remove();
+
+    addMessage(
+      "NEXUS TEAM",
+      getDemoAnswer(question,mode),
+      "bot",
+      mode.toUpperCase()+" · DEMO RESPONSE"
+    );
+  }catch(error){
+    console.error(error);
+    addMessage("SYSTEM","Произошла ошибка: "+error.message,"bot");
+  }finally{
+    busy=false;
+    $("sendBtn").disabled=false;
+    input.focus();
+  }
+}
+
+/* КАЛЬКУЛЯТОР */
+
+function calculate(expression){
+  const tokens=expression.match(/\d+(?:\.\d+)?|[()+\-*/]/g);
+
+  if(!tokens||tokens.join("")!==expression.replace(/\s/g,""))
+    throw new Error("Некорректное выражение");
+
+  let pos=0;
+
+  function factor(){
+    const token=tokens[pos++];
+
+    if(token==="+")return factor();
+    if(token==="-")return -factor();
+
+    if(token==="("){
+      const value=expressionPart();
+      if(tokens[pos++]!==")")throw new Error("Не хватает )");
+      return value;
+    }
+
+    const number=Number(token);
+    if(!Number.isFinite(number))throw new Error("Ошибка числа");
+    return number;
+  }
+
+  function term(){
+    let value=factor();
+
+    while(tokens[pos]==="*"||tokens[pos]==="/"){
+      const op=tokens[pos++];
+      const next=factor();
+
+      if(op==="/"&&next===0)throw new Error("Деление на ноль");
+
+      value=op==="*"?value*next:value/next;
+    }
+
+    return value;
+  }
+
+  function expressionPart(){
+    let value=term();
+
+    while(tokens[pos]==="+"||tokens[pos]==="-"){
+      const op=tokens[pos++];
+      const next=term();
+      value=op==="+"?value+next:value-next;
+    }
+
+    return value;
+  }
+
+  const result=expressionPart();
+
+  if(pos!==tokens.length)throw new Error("Лишние символы");
+
+  return result;
+}
+
+/* ЗАМЕТКИ */
+
+function renderNotes(){
+  $("notesList").textContent=notes.length
+    ?notes.map((note,i)=>(i+1)+". "+note).join("\n")
+    :"Пока заметок нет.";
+}
+
+function saveNote(){
+  const input=$("noteInput");
+  const value=input.value.trim();
+
+  if(!value)return;
+
+  notes.push(value);
+
+  try{
+    localStorage.setItem("nexusNotes",JSON.stringify(notes));
+  }catch(e){}
+
+  input.value="";
+  renderNotes();
+}
+
+/* СОБЫТИЯ КНОПОК */
+
+document.querySelectorAll(".nav-btn").forEach(btn=>{
+  btn.addEventListener("click",()=>switchView(btn.dataset.view));
+});
+
+$("sendBtn").addEventListener("click",sendMessage);
+
+$("prompt").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.shiftKey){
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+$("prompt").addEventListener("input",e=>{
+  e.target.style.height="auto";
+  e.target.style.height=Math.min(e.target.scrollHeight,130)+"px";
+});
+
+$("newChatBtn").addEventListener("click",()=>{
+  $("chat").innerHTML="";
+  $("hero").style.display="block";
+  $("prompt").value="";
+  switchView("chatView");
+});
+
+$("menuBtn").addEventListener("click",()=>{
+  $("sidebar").classList.toggle("open");
+});
+
+document.querySelectorAll(".suggestion").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+    $("prompt").value=btn.dataset.prompt;
+    sendMessage();
+  });
+});
+
+$("calcBtn").addEventListener("click",()=>{
+  try{
+    $("calcResult").textContent="Результат: "+calculate($("calcInput").value);
+  }catch(error){
+    $("calcResult").textContent="Ошибка: "+error.message;
+  }
+});
+
+$("calcInput").addEventListener("keydown",e=>{
+  if(e.key==="Enter")$("calcBtn").click();
+});
+
+$("noteBtn").addEventListener("click",saveNote);
+
+$("noteInput").addEventListener("keydown",e=>{
+  if(e.key==="Enter")saveNote();
+});
+
+$("clearNotes").addEventListener("click",()=>{
+  notes=[];
+  try{localStorage.removeItem("nexusNotes")}catch(e){}
+  renderNotes();
+});
+
+/* НАСТРОЙКИ */
+
+document.querySelectorAll(".color-dot").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+    settings.color=btn.dataset.color;
+    saveSettings();
+  });
+});
+
+$("themeSelect").addEventListener("change",e=>{
+  settings.theme=e.target.value;
+  saveSettings();
+});
+
+$("densitySelect").addEventListener("change",e=>{
+  settings.density=e.target.value;
+  saveSettings();
+});
+
+$("motionSelect").addEventListener("change",e=>{
+  settings.motion=e.target.value;
+  saveSettings();
+});
+
+/* ЗАПУСК */
+
+applySettings();
+renderNotes();
+switchView("chatView");
+
+console.log("NEXUS AI initialized successfully");
+</script>
+</body>
+</html>
