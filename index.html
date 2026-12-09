@@ -589,162 +589,93 @@ $("newChatBtn").addEventListener("click",newChat);
 
 /* CHAT */
 
-function addMessage(author,text,type,meta=""){
-  const message = document.createElement("div");
-  message.className = "message " + type;
+   /* REAL GEMINI API */
 
-  const name = document.createElement("div");
-  name.className = "message-author";
-  name.textContent = author;
-
-  const content = document.createElement("div");
-  content.textContent = text;
-
-  message.appendChild(name);
-  message.appendChild(content);
-
-  if(meta){
-    const info = document.createElement("div");
-    info.className = "message-meta";
-    info.textContent = meta;
-    message.appendChild(info);
-  }
-
-  $("chat").appendChild(message);
-
-  message.scrollIntoView({
-    behavior:"smooth",
-    block:"nearest"
-  });
-}
-
-function getDemoAnswer(text,mode){
-  const lower = text.toLowerCase();
-  let answer;
-
-  if(
-    lower.includes("привет") ||
-    lower.includes("здравств")
-  ){
-    answer =
-      "Привет! Я NEXUS AI — демонстрационная многоагентная система.\n\nМожешь поставить мне задачу, а я покажу, как команда специализированных агентов могла бы её обработать.";
-  }
-  else if(
-    lower.includes("хоррор") ||
-    lower.includes("анимац")
-  ){
-    answer =
-      "🎬 NEXUS TEAM · Сценарная разработка\n\n"+
-      "1. Сценарист: формирует идею и сюжет.\n"+
-      "2. Режиссёр: разбивает историю на сцены.\n"+
-      "3. Визуальный агент: определяет стиль, свет и окружение.\n"+
-      "4. Контролёр: проверяет последовательность и качество.\n\n"+
-      "Результат: подготовленный план анимации с описанием сцен, движений камеры и звуковых эффектов.";
-  }
-  else if(
-    lower.includes("сайт") ||
-    lower.includes("html")
-  ){
-    answer =
-      "⌘ NEXUS TEAM · Разработка\n\n"+
-      "1. Coordinator: определяет структуру проекта.\n"+
-      "2. Developer: проектирует HTML, CSS и JavaScript.\n"+
-      "3. Designer: предлагает интерфейс и визуальную систему.\n"+
-      "4. Reviewer: проверяет код и ищет ошибки.\n\n"+
-      "Результат: план разработки сайта с разделением на этапы.";
-  }
-  else if(lower.includes("игр")){
-    answer =
-      "🎮 NEXUS TEAM · Разработка игры\n\n"+
-      "1. Аналитик: определяет концепцию.\n"+
-      "2. Game Designer: создаёт механику.\n"+
-      "3. Developer: планирует реализацию.\n"+
-      "4. Reviewer: проверяет баланс и логику.\n\n"+
-      "Результат: концепция игры, основные механики и план разработки.";
-  }
-  else{
-    answer =
-      "🧠 Задача принята демонстрационной системой.\n\n"+
-      "Coordinator: анализирует запрос.\n\n"+
-      "Specialist: определяет подход к решению.\n\n"+
-      "Developer: формирует возможный план выполнения.\n\n"+
-      "Reviewer: проверяет результат.\n\n"+
-      "Это демонстрационный ответ. Для настоящей генерации необходимо подключить API языковой модели.";
-  }
-
-  if(mode === "team"){
-    answer +=
-      "\n\n──────────────\nTEAM MODE\n"+
-      "Задача условно распределена между несколькими специализированными агентами.";
-  }else{
-    answer += "\n\nQUICK MODE · DEMO";
-  }
-
-  return answer;
-}
+const API_BASE = "https://index-html-mg77.onrender.com";
 
 async function sendMessage(){
   if(busy) return;
 
   const input = $("prompt");
-  const text = input.value.trim();
+  const message = input.value.trim();
 
-  if(!text) return;
+  if(!message) return;
 
   busy = true;
   $("sendBtn").disabled = true;
 
+  let typing = null;
+
   try{
     $("hero").style.display = "none";
 
-    addMessage("YOU",text,"user");
+    addMessage("YOU", message, "user");
 
     input.value = "";
     input.style.height = "auto";
 
-    const mode = settings.mode;
-
-    const typing = document.createElement("div");
+    typing = document.createElement("div");
     typing.className = "message";
 
     const author = document.createElement("div");
     author.className = "message-author";
-    author.textContent = "NEXUS TEAM";
+    author.textContent = "NEXUS AI";
 
     const dots = document.createElement("div");
     dots.className = "typing";
 
-    for(let i=0;i<3;i++){
+    for(let i = 0; i < 3; i++){
       dots.appendChild(document.createElement("span"));
     }
 
     typing.appendChild(author);
     typing.appendChild(dots);
-
     $("chat").appendChild(typing);
 
-    await new Promise(resolve=>{
-      setTimeout(resolve,mode === "team" ? 1500 : 700);
+    const response = await fetch(API_BASE + "/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        message: message
+      })
     });
 
-    typing.remove();
+    const data = await response.json();
 
-    const answer = getDemoAnswer(text,mode);
+    if(!response.ok){
+      throw new Error(
+        data.detail || data.error || "Ошибка сервера: " + response.status
+      );
+    }
+
+    if(!data.success || !data.reply){
+      throw new Error("Сервер вернул некорректный ответ.");
+    }
+
+    typing.remove();
+    typing = null;
 
     addMessage(
-      "NEXUS TEAM",
-      answer,
+      "NEXUS AI",
+      data.reply,
       "bot",
-      mode.toUpperCase()+" · DEMO RESPONSE"
+      "GEMINI · " + (data.model || "CONNECTED")
     );
 
   }catch(error){
-    console.error(error);
+    console.error("NEXUS API ERROR:", error);
+
+    if(typing) typing.remove();
 
     addMessage(
       "SYSTEM ERROR",
-      "Не удалось обработать сообщение. Попробуй ещё раз.",
-      "bot"
+      "Не удалось получить ответ от Gemini.\n\n" +
+      "Причина: " + error.message +
+      "\n\nПопробуй отправить сообщение ещё раз.",
+      "bot",
+      "API CONNECTION ERROR"
     );
 
   }finally{
@@ -754,24 +685,24 @@ async function sendMessage(){
   }
 }
 
-$("sendBtn").addEventListener("click",sendMessage);
+$("sendBtn").addEventListener("click", sendMessage);
 
-$("prompt").addEventListener("keydown",event=>{
+$("prompt").addEventListener("keydown", event=>{
   if(event.key === "Enter" && !event.shiftKey){
     event.preventDefault();
     sendMessage();
   }
 });
 
-$("prompt").addEventListener("input",()=>{
+$("prompt").addEventListener("input", ()=>{
   $("prompt").style.height = "auto";
 
   $("prompt").style.height =
-    Math.min($("prompt").scrollHeight,130) + "px";
+    Math.min($("prompt").scrollHeight, 130) + "px";
 });
 
 document.querySelectorAll("[data-prompt]").forEach(button=>{
-  button.addEventListener("click",()=>{
+  button.addEventListener("click", ()=>{
     $("prompt").value = button.dataset.prompt;
     $("prompt").focus();
 
@@ -788,7 +719,7 @@ function newChat(){
   $("prompt").style.height = "auto";
 
   showView("chatView");
-}
+			}
 
 /* CALCULATOR */
 
