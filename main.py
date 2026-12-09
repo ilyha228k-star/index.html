@@ -1,6 +1,6 @@
 import os
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from google import genai
@@ -12,7 +12,6 @@ app.add_middleware(
     allow_origins=[
         "https://ilyha228k-star.github.io"
     ],
-    allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
@@ -31,38 +30,32 @@ def health():
     return {"status": "healthy"}
 
 @app.post("/chat")
-def chat(data: ChatRequest, request: Request):
+def chat(data: ChatRequest):
     api_key = os.getenv("GEMINI_API_KEY")
 
     if not api_key:
         raise HTTPException(
             status_code=500,
-            detail="Gemini API key is not configured"
+            detail="Gemini API key is missing"
         )
 
     try:
         client = genai.Client(api_key=api_key)
 
-        response = client.models.generate_content(
+        response = client.interactions.create(
             model=MODEL,
-            contents=data.message,
-            config={
-                "system_instruction": (
-                    "You are NEXUS AI, a helpful AI assistant. "
-                    "Answer clearly and accurately."
-                ),
-                "max_output_tokens": 1000,
-            },
+            input=data.message,
         )
 
         return {
             "success": True,
             "model": MODEL,
-            "reply": response.text or "No response received."
+            "reply": response.output_text
         }
 
-    except Exception:
+    except Exception as e:
+        print("GEMINI ERROR:", repr(e))
         raise HTTPException(
             status_code=502,
-            detail="Gemini request failed. Check server logs."
-      )
+            detail="Gemini request failed. Check Render logs."
+        )
