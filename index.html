@@ -589,6 +589,206 @@ $("newChatBtn").addEventListener("click",newChat);
 
 /* CHAT */
 
+const API_BASE = "https://index-html-mg77.onrender.com";
+
+/* Добавление сообщений */
+
+function addMessage(author, text, type, meta = ""){
+  const message = document.createElement("div");
+  message.className = "message " + type;
+
+  const name = document.createElement("div");
+  name.className = "message-author";
+  name.textContent = author;
+
+  const content = document.createElement("div");
+  content.textContent = text;
+
+  message.appendChild(name);
+  message.appendChild(content);
+
+  if(meta){
+    const info = document.createElement("div");
+    info.className = "message-meta";
+    info.textContent = meta;
+    message.appendChild(info);
+  }
+
+  $("chat").appendChild(message);
+
+  message.scrollIntoView({
+    behavior: "smooth",
+    block: "nearest"
+  });
+}
+
+/* Индикатор загрузки */
+
+function createTyping(){
+  const typing = document.createElement("div");
+  typing.className = "message";
+
+  const author = document.createElement("div");
+  author.className = "message-author";
+  author.textContent = "NEXUS AI";
+
+  const dots = document.createElement("div");
+  dots.className = "typing";
+
+  for(let i = 0; i < 3; i++){
+    dots.appendChild(document.createElement("span"));
+  }
+
+  typing.appendChild(author);
+  typing.appendChild(dots);
+
+  $("chat").appendChild(typing);
+
+  typing.scrollIntoView({
+    behavior: "smooth",
+    block: "nearest"
+  });
+
+  return typing;
+}
+
+/* Отправка сообщения */
+
+async function sendMessage(){
+  if(busy) return;
+
+  const input = $("prompt");
+  const message = input.value.trim();
+
+  if(!message) return;
+
+  busy = true;
+  $("sendBtn").disabled = true;
+
+  let typing = null;
+
+  try{
+    $("hero").style.display = "none";
+
+    addMessage("YOU", message, "user");
+
+    input.value = "";
+    input.style.height = "auto";
+
+    typing = createTyping();
+
+    const response = await fetch(API_BASE + "/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        message: message
+      })
+    });
+
+    let data;
+
+    try{
+      data = await response.json();
+    }catch{
+      throw new Error("Сервер вернул неправильный ответ.");
+    }
+
+    if(!response.ok){
+      throw new Error(
+        data.detail ||
+        data.error ||
+        "Ошибка сервера: " + response.status
+      );
+    }
+
+    if(!data.success || !data.reply){
+      throw new Error("Gemini не вернул ответ.");
+    }
+
+    typing.remove();
+    typing = null;
+
+    addMessage(
+      "NEXUS AI",
+      data.reply,
+      "bot",
+      "GEMINI · " + (data.model || "CONNECTED")
+    );
+
+  }catch(error){
+    console.error("NEXUS ERROR:", error);
+
+    if(typing){
+      typing.remove();
+      typing = null;
+    }
+
+    addMessage(
+      "SYSTEM ERROR",
+      "Не удалось получить ответ.\n\n" +
+      error.message +
+      "\n\nПопробуй ещё раз.",
+      "bot",
+      "CONNECTION ERROR"
+    );
+
+  }finally{
+    busy = false;
+    $("sendBtn").disabled = false;
+    input.focus();
+  }
+}
+
+/* Кнопка отправки */
+
+$("sendBtn").addEventListener("click", sendMessage);
+
+/* Enter для отправки */
+
+$("prompt").addEventListener("keydown", event=>{
+  if(event.key === "Enter" && !event.shiftKey){
+    event.preventDefault();
+    sendMessage();
+  }
+});
+
+/* Автоматический размер поля */
+
+$("prompt").addEventListener("input", ()=>{
+  $("prompt").style.height = "auto";
+
+  $("prompt").style.height =
+    Math.min($("prompt").scrollHeight, 130) + "px";
+});
+
+/* Быстрые подсказки */
+
+document.querySelectorAll("[data-prompt]").forEach(button=>{
+  button.addEventListener("click", ()=>{
+    $("prompt").value = button.dataset.prompt;
+    $("prompt").focus();
+
+    $("prompt").dispatchEvent(
+      new Event("input")
+    );
+  });
+});
+
+/* Новый чат */
+
+function newChat(){
+  $("chat").innerHTML = "";
+
+  $("hero").style.display = "block";
+
+  $("prompt").value = "";
+  $("prompt").style.height = "auto";
+
+  showView("chatView");
+	  }
+
    /* REAL GEMINI API */
 
 const API_BASE = "https://index-html-mg77.onrender.com";
