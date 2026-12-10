@@ -42,18 +42,22 @@ def health():
     return {"status": "healthy"}
 
 
+
 @app.post("/chat")
 def chat(data: ChatRequest):
     try:
-                print("SENDING REQUEST TO GEMINI", flush=True)
+        print("CHAT REQUEST RECEIVED", flush=True)
+        print("SENDING REQUEST TO GEMINI", flush=True)
+
         response = get_client().interactions.create(
-                    print("GEMINI RESPONSE RECEIVED", flush=True)
-    model=MODEL,
-    input=data.message,
-    generation_config={
-        "thinking_level": data.thinking_level
-    },
+            model=MODEL,
+            input=data.message,
+            generation_config={
+                "thinking_level": data.thinking_level
+            },
         )
+
+        print("GEMINI RESPONSE RECEIVED", flush=True)
 
         return {
             "success": True,
@@ -62,7 +66,7 @@ def chat(data: ChatRequest):
         }
 
     except Exception as e:
-        print("GEMINI ERROR:", repr(e))
+        print("GEMINI ERROR:", repr(e), flush=True)
         raise HTTPException(
             status_code=502,
             detail="Gemini request failed. Check Render logs."
