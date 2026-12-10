@@ -1112,19 +1112,14 @@ function showView(viewId) {
 
   $("pageName").textContent = names[viewId] || "NEXUS AI";
 
-  
-  $("sidebar").classList.remove("open");
-}
 document.querySelector(".composer").style.display =
   viewId === "chatView" ? "flex" : "none";
 
 document.querySelector(".footer").style.display =
   viewId === "chatView" ? "block" : "none";
-document.querySelectorAll("[data-view]").forEach(button => {
-  button.addEventListener("click", () => {
-    showView(button.dataset.view);
-  });
-});
+
+$("sidebar").classList.remove("open");
+  }
 
 $("menuBtn").addEventListener("click", () => {
   $("sidebar").classList.toggle("open");
