@@ -106,7 +106,40 @@ button {
   letter-spacing:1.5px;
   padding:12px 10px 8px;
 }
+.chat-history {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 45vh;
+  overflow-y: auto;
+}
 
+.history-item {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-item:hover,
+.history-item.active {
+  background: var(--panel2);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.history-empty {
+  padding: 8px 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
 .nav-btn {
   width:100%;
   border:1px solid transparent;
