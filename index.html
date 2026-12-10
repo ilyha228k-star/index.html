@@ -1255,7 +1255,11 @@ document.querySelector(".footer").style.display =
 
 $("sidebar").classList.remove("open");
   }
-
+document.querySelectorAll(".nav-btn").forEach(button => {
+  button.addEventListener("click", () => {
+    showView(button.dataset.view);
+  });
+});
 $("menuBtn").addEventListener("click", () => {
   $("sidebar").classList.toggle("open");
 });
