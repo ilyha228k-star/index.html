@@ -1710,7 +1710,16 @@ function init() {
       "NEXUS AI • Искусственный интеллект. Может ошибаться — проверяй важную информацию.";
   }
 
+  if (chats.length > 0) {
+  const latestChat = chats.slice().sort(
+    (a, b) => b.updatedAt - a.updatedAt
+  )[0];
+
+  openChat(latestChat.id);
+} else {
+  renderHistory();
   showView("chatView");
+  }
 
   console.log("NEXUS AI initialized successfully.");
 }
