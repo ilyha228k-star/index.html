@@ -74,9 +74,8 @@ export default {
 
       if (!response.ok) {
         return json({
-          error: result.error?.message || "Gemini API error"
-        }, response.status);
-      }
+  error: result.error?.message || "Gemini API error"
+});
 
       const reply = (result.steps || [])
         .filter(step => step.type === "model_output")
