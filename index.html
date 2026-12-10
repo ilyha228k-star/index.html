@@ -1118,6 +1118,26 @@ function renderHistory() {
 }
 
 $("chatSearch").addEventListener("input", renderHistory);
+  function openChat(id) {
+  const chat = chats.find(c => c.id === id);
+  if (!chat) return;
+
+  currentChatId = id;
+  $("chat").innerHTML = "";
+
+  chat.messages.forEach(message => {
+    addMessage(message.role, message.text, false);
+  });
+
+  $("hero").style.display = "none";
+  $("agents").style.display = "none";
+  $("agentTitle").style.display = "none";
+  $("suggestions").style.display = "none";
+
+  $("pageName").textContent = chat.title;
+  renderHistory();
+  showView("chatView");
+          }
 /* =========================
    THEME
 ========================= */
