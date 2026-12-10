@@ -1040,15 +1040,16 @@ function loadStorage() {
     );
 
     if (Array.isArray(savedNotes)) {
-      notes = savedNotes;
-      const savedChats = JSON.parse(
+  notes = savedNotes;
+}
+
+const savedChats = JSON.parse(
   localStorage.getItem("nexus_chats")
 );
 
 if (Array.isArray(savedChats)) {
   chats = savedChats;
-}
-    }
+      }
   } catch (error) {
     console.warn("Storage error:", error);
   }
