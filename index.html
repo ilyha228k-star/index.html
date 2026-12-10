@@ -1443,6 +1443,7 @@ $("prompt").addEventListener("keydown", event => {
 function newChat() {
   if (busy) return;
 
+  currentChatId = null;
   $("chat").innerHTML = "";
 
   $("hero").style.display = "";
@@ -1453,11 +1454,9 @@ function newChat() {
   $("prompt").value = "";
   $("pageName").textContent = "Новый чат";
 
+  renderHistory();
   showView("chatView");
-}
-
-$("newChatBtn").addEventListener("click", newChat);
-
+  }
 /* =========================
    SUGGESTIONS
 ========================= */
