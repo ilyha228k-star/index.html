@@ -61,6 +61,8 @@ def chat(data: ChatRequest):
         )
 
         print("GEMINI RESPONSE RECEIVED", flush=True)
+                elapsed = time.perf_counter() - start_time
+        print(f"GEMINI TIME: {elapsed:.2f} seconds", flush=True)
 
         return {
             "success": True,
