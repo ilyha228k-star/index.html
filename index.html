@@ -403,7 +403,29 @@ button {
   transition:.2s;
 }
 
-.composer:focus-within {
+.thinking-select {
+  max-width: 125px;
+  min-width: 0;
+  height: 39px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel2);
+  color: var(--text);
+  font-size: 11px;
+  outline: none;
+}
+
+.thinking-select:focus {
+  border-color: var(--accent);
+}
+
+@media (max-width: 420px) {
+  .thinking-select {
+    max-width: 105px;
+    font-size: 10px;
+  }
+  }
   border-color:var(--accent);
   box-shadow:0 0 20px var(--glow);
 }
