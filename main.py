@@ -45,7 +45,9 @@ def health():
 @app.post("/chat")
 def chat(data: ChatRequest):
     try:
+                print("SENDING REQUEST TO GEMINI", flush=True)
         response = get_client().interactions.create(
+                    print("GEMINI RESPONSE RECEIVED", flush=True)
     model=MODEL,
     input=data.message,
     generation_config={
