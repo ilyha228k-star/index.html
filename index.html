@@ -840,11 +840,17 @@ body.no-motion *,body.no-motion *::before,body.no-motion *::after {
 
     </div>
 
-    <div class="composer-wrap" id="composerWrap">
-      <div class="composer">
-        <textarea id="prompt" rows="1" placeholder="Напиши сообщение NEXUS AI..."></textarea>
-        <button class="send-btn" id="sendBtn">↑</button>
-      </div>
+    <div class="composer">
+  <textarea id="prompt" rows="1" placeholder="Напиши сообщение NEXUS AI..."></textarea>
+
+  <select id="thinkingLevel" class="thinking-select">
+    <option value="low">Низкий</option>
+    <option value="medium" selected>Средний</option>
+    <option value="high">Высокий</option>
+  </select>
+
+  <button class="send-btn" id="sendBtn">↑</button>
+    </div>
       <div class="footer">NEXUS AI • Powered by Gemini</div>
     </div>
 
