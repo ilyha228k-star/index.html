@@ -72,7 +72,7 @@ export default {
 
       const result = await response.json();
 
-      if (!response.ok) {
+if (!response.ok) {
         return json({
   error: result.error?.message || "Gemini API error"
 });
