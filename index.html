@@ -1112,12 +1112,14 @@ function showView(viewId) {
 
   $("pageName").textContent = names[viewId] || "NEXUS AI";
 
-  $("composerWrap").style.display =
-    viewId === "chatView" ? "block" : "none";
-
+  
   $("sidebar").classList.remove("open");
 }
+document.querySelector(".composer").style.display =
+  viewId === "chatView" ? "flex" : "none";
 
+document.querySelector(".footer").style.display =
+  viewId === "chatView" ? "block" : "none";
 document.querySelectorAll("[data-view]").forEach(button => {
   button.addEventListener("click", () => {
     showView(button.dataset.view);
@@ -1127,7 +1129,18 @@ document.querySelectorAll("[data-view]").forEach(button => {
 $("menuBtn").addEventListener("click", () => {
   $("sidebar").classList.toggle("open");
 });
+document.addEventListener("click", event => {
+  const sidebar = $("sidebar");
+  const menuBtn = $("menuBtn");
 
+  if (
+    sidebar.classList.contains("open") &&
+    !sidebar.contains(event.target) &&
+    !menuBtn.contains(event.target)
+  ) {
+    sidebar.classList.remove("open");
+  }
+});
 /* =========================
    CHAT MESSAGES
 ========================= */
