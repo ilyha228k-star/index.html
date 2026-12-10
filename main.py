@@ -50,6 +50,8 @@ def chat(data: ChatRequest):
         print("CHAT REQUEST RECEIVED", flush=True)
         print("SENDING REQUEST TO GEMINI", flush=True)
 
+                start_time = time.perf_counter()
+
         response = get_client().interactions.create(
             model=MODEL,
             input=data.message,
