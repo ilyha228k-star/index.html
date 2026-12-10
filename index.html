@@ -1247,7 +1247,7 @@ document.addEventListener("click", event => {
    CHAT MESSAGES
 ========================= */
 
-function addMessage(role, text) {
+function addMessage(role, text, save = true) {
   const message = document.createElement("div");
   message.className = "message " + role;
 
@@ -1262,9 +1262,35 @@ function addMessage(role, text) {
   message.append(avatar, bubble);
   $("chat").appendChild(message);
 
+  if (save) {
+    if (!currentChatId) {
+      currentChatId = Date.now().toString();
+      chats.push({
+        id: currentChatId,
+        title: "Новый чат",
+        messages: [],
+        updatedAt: Date.now()
+      });
+    }
+
+    const chat = chats.find(c => c.id === currentChatId);
+
+    if (chat) {
+      chat.messages.push({ role, text: String(text) });
+
+      if (role === "user" && chat.messages.filter(m => m.role === "user").length === 1) {
+        chat.title = makeChatTitle(text);
+      }
+
+      chat.updatedAt = Date.now();
+      saveChats();
+      renderHistory();
+    }
+  }
+
   const content = document.querySelector(".content");
   content.scrollTop = content.scrollHeight;
-}
+  }
 
 function createThinking() {
   const typing = document.createElement("div");
