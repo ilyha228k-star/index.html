@@ -1,5 +1,6 @@
 
 import os
+from typing import Literal
 from functools import lru_cache
 
 from fastapi import FastAPI, HTTPException
@@ -18,9 +19,9 @@ app.add_middleware(
 
 MODEL = "gemini-3.8-flash"
 
-
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=8000)
+    thinking_level: Literal["low", "medium", "high"] = "medium"
 
 
 @lru_cache(maxsize=1)
@@ -45,8 +46,11 @@ def health():
 def chat(data: ChatRequest):
     try:
         response = get_client().interactions.create(
-            model=MODEL,
-            input=data.message,
+    model=MODEL,
+    input=data.message,
+    generation_config={
+        "thinking_level": data.thinking_level
+    },
         )
 
         return {
