@@ -1068,7 +1068,56 @@ function saveNotes() {
     console.warn(error);
   }
 }
+function saveChats() {
+  localStorage.setItem("nexus_chats", JSON.stringify(chats));
+}
 
+function makeChatTitle(message) {
+  let title = message.replace(/\s+/g, " ").trim();
+  if (title.length > 32) {
+    title = title.slice(0, 32).trim() + "...";
+  }
+  return title || "Новый чат";
+}
+
+function renderHistory() {
+  const container = $("chatHistory");
+  const query = $("chatSearch").value.toLowerCase().trim();
+
+  container.innerHTML = "";
+
+  const filtered = chats
+    .slice()
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .filter(chat =>
+      chat.title.toLowerCase().includes(query) ||
+      chat.messages.some(message =>
+        message.text.toLowerCase().includes(query)
+      )
+    );
+
+  if (!filtered.length) {
+    container.innerHTML =
+      '<div class="history-empty">Чаты не найдены</div>';
+    return;
+  }
+
+  filtered.forEach(chat => {
+    const button = document.createElement("button");
+    button.className = "history-item";
+    if (chat.id === currentChatId) {
+      button.classList.add("active");
+    }
+
+    button.textContent = chat.title;
+    button.title = chat.title;
+    button.addEventListener("click", () => openChat(chat.id));
+
+    container.appendChild(button);
+  });
+}
+
+$("chatSearch").addEventListener("input", renderHistory);
 /* =========================
    THEME
 ========================= */
