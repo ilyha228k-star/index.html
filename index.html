@@ -1388,11 +1388,13 @@ async function sendMessage() {
       signal: controller.signal
     });
 
-    if (!response.ok) {
-      throw new Error("Server error: " + response.status);
-    }
+    const data = await response.json().catch(() => ({}));
 
-    const data = await response.json();
+if (!response.ok) {
+  throw new Error(
+    data.error || data.message || "Server error: " + response.status
+  );
+}
 
     typing.remove();
 
