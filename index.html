@@ -1420,8 +1420,7 @@ if (!response.ok) {
     } else {
       addMessage(
         "assistant",
-        "Не удалось получить ответ от Nexus-ai. Проверь подключение к серверу Render."
-      );
+        "Ошибка: " + (error.message || "неизвестная ошибка")      );
     }
 
   } finally {
