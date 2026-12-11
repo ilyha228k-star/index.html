@@ -19,6 +19,14 @@ export default {
 
     const url = new URL(request.url);
 
+    // Безопасная проверка наличия API-ключа
+    if (url.pathname === "/debug" && request.method === "GET") {
+      return json({
+        build: "nexus-debug-1",
+        hasKey: Boolean(env.GEMINI_API_KEY)
+      });
+    }
+
     if (url.pathname === "/health") {
       return json({ status: "healthy" });
     }
@@ -72,11 +80,12 @@ export default {
 
       const result = await response.json();
 
-if (!response.ok) {
+      if (!response.ok) {
         return json({
-  error: result.error?.message || "Gemini API error"
-});
-}
+          error: result.error?.message || "Gemini API error",
+          google_status: response.status
+        }, 502);
+      }
 
       const reply = (result.steps || [])
         .filter(step => step.type === "model_output")
@@ -103,5 +112,4 @@ if (!response.ok) {
       }, 500);
     }
   }
-}; 
-      
+};
