@@ -19,13 +19,15 @@ export default {
 
     const url = new URL(request.url);
 
-    // Безопасная проверка наличия API-ключа
-    if (url.pathname === "/debug" && request.method === "GET") {
-      return json({
-        build: "nexus-debug-1",
-        hasKey: Boolean(env.GEMINI_API_KEY)
-      });
-    }
+    // Диагностика доступных Worker bindings и окружения
+if (url.pathname === "/debug" && request.method === "GET") {
+  return json({
+    build: "nexus-debug-2",
+    envNames: Object.keys(env),
+    looksLikeCtx: typeof env.waitUntil === "function",
+    hasKey: Boolean(env.GEMINI_API_KEY)
+  });
+}
 
     if (url.pathname === "/health") {
       return json({ status: "healthy" });
