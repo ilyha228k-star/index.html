@@ -1351,7 +1351,91 @@ function createThinking() {
 /* =========================
    GEMINI CONNECTION
 ========================= */
+/* Streaming: ответ появляется по частям. Если Worker ещё без /chat-stream — вернёт handled:false и сработает обычный /chat */
+async function tryStream(message, level, signal, typing) {
+  let bubbleEl = null;
+  let full = "";
+  let streamError = null;
 
+  const scrollDown = () => {
+    const content = document.querySelector(".content");
+    content.scrollTop = content.scrollHeight;
+  };
+
+  const finalize = () => {
+    if (bubbleEl) {
+      const el = bubbleEl.closest(".message");
+      if (el) el.remove();
+      bubbleEl = null;
+    }
+    if (full) addMessage("assistant", full);
+  };
+
+  const response = await fetch(API_BASE + "/chat-stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: message, thinking_level: level }),
+    signal: signal
+  });
+
+  /* Любая проблема ДО первых слов — тихо уходим на обычный /chat */
+  if (!response.ok || !response.body) return { handled: false };
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+
+  const onLine = line => {
+    line = line.trim();
+    if (!line.startsWith("data:")) return;
+
+    let ev;
+    try { ev = JSON.parse(line.slice(5).trim()); } catch (e) { return; }
+
+    if (typeof ev.t === "string" && ev.t) {
+      if (!bubbleEl) {
+        typing.remove();
+        addMessage("assistant", "", false);
+        bubbleEl = $("chat").lastElementChild.querySelector(".bubble");
+      }
+      full += ev.t;
+      bubbleEl.textContent = full;
+      scrollDown();
+    } else if (ev.error) {
+      streamError = String(ev.error);
+    }
+  };
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+
+      buf += decoder.decode(value, { stream: true });
+
+      let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl);
+        buf = buf.slice(nl + 1);
+        onLine(line);
+      }
+    }
+    if (buf.trim()) onLine(buf);
+  } catch (e) {
+    finalize();
+    throw e;
+  }
+
+  finalize();
+
+  if (streamError) {
+    if (full) throw new Error(streamError);
+    return { handled: false };
+  }
+  if (!full) return { handled: false };
+
+  return { handled: true };
+  }
 async function sendMessage() {
   if (busy) return;
 
@@ -1378,7 +1462,13 @@ async function sendMessage() {
   currentController = controller;
   const timeout = setTimeout(() => controller.abort(), 90000);
 
-  try {
+  try {    const streamResult = await tryStream(
+      message,
+      $("thinkingLevel").value,
+      controller.signal,
+      typing
+    );
+    if (streamResult.handled) return;
     const response = await fetch(API_BASE + "/chat", {
       method: "POST",
       headers: {
