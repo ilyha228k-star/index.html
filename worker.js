@@ -136,7 +136,16 @@ if (url.pathname === "/debug" && request.method === "GET") {
               }
             }
 
-            if (buf.trim()) handleLine(buf.trim());
+            buf += dec.decode();
+
+let nl;
+while ((nl = buf.indexOf("\n")) >= 0) {
+  const line = buf.slice(0, nl).trim();
+  buf = buf.slice(nl + 1);
+  handleLine(line);
+}
+
+if (buf.trim()) handleLine(buf.trim());
             send({ done: true });
           } catch (e) {
             try { send({ error: e.message || "Stream error" }); } catch (_) {}
