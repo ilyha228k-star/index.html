@@ -1448,10 +1448,12 @@ if (buf.trim()) onLine(buf);
   finalize();
 
   if (streamError) {
-    if (full) throw new Error(streamError);
-    return { handled: false };
-  }
-  if (!full) return { handled: false };
+  throw new Error(streamError);
+}
+
+if (!full) {
+  throw new Error("Gemini вернул пустой поток.");
+                            }
 
   return { handled: true };
   }
