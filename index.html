@@ -1352,7 +1352,26 @@ function createThinking() {
    GEMINI CONNECTION
 ========================= */
 /* Streaming: ответ появляется по частям. Если Worker ещё без /chat-stream — вернёт handled:false и сработает обычный /chat */
-async function tryStream(message, level, signal, typing) {
+function getCurrentChatHistory() {
+  const chat = chats.find(item => item.id === currentChatId);
+  if (!chat || !Array.isArray(chat.messages)) return [];
+
+  return chat.messages
+    .filter(item =>
+      item &&
+      (item.role === "user" || item.role === "assistant") &&
+      typeof item.text === "string" &&
+      item.text.trim()
+    )
+    .slice(-10)
+    .map(item => ({
+      role: item.role,
+      text: item.text.length > 3000
+        ? item.text.slice(0, 3000) + " [truncated]"
+        : item.text
+    }));
+}
+  async function tryStream(message, level, signal, typing) {
   let bubbleEl = null;
   let full = "";
   let streamError = null;
