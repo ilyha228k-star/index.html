@@ -12,7 +12,43 @@ export default {
         status,
         headers: { ...cors, "Content-Type": "application/json" }
       });
+    // Build stateless Gemini conversation history
+    const buildInteractionInput = (history, currentMessage) => {
+      if (!Array.isArray(history)) history = [];
 
+      let remaining = 12000;
+      const normalized = [];
+
+      for (const item of history.slice(-10).reverse()) {
+        if (!item || !["user", "assistant"].includes(item.role)) continue;
+        if (typeof item.text !== "string") continue;
+
+        let text = item.text.trim();
+        if (!text || remaining <= 0) continue;
+
+        if (text.length > 3000) {
+          text = text.slice(0, 3000) + " [truncated]";
+        }
+
+        if (text.length > remaining) {
+          text = text.slice(0, Math.max(0, remaining - 12)) + " [truncated]";
+        }
+
+        remaining -= text.length;
+
+        normalized.unshift({
+          type: item.role === "user" ? "user_input" : "model_output",
+          content: [{ type: "text", text }]
+        });
+      }
+
+      normalized.push({
+        type: "user_input",
+        content: [{ type: "text", text: currentMessage }]
+      });
+
+      return normalized;
+    };
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: cors });
     }
@@ -68,7 +104,7 @@ if (url.pathname === "/debug" && request.method === "GET") {
             },
             body: JSON.stringify({
               model: "gemini-3.8-flash",
-              input: data.message,
+              input: buildInteractionInput(data.history, data.message),
               store: false,
               stream: true,
               generation_config: { thinking_level: streamThinking }
@@ -204,7 +240,7 @@ if (buf.trim()) handleLine(buf.trim());
           },
           body: JSON.stringify({
             model: "gemini-3.8-flash",
-            input: data.message,
+            input: buildInteractionInput(data.history, data.message),
             store: false,
             generation_config: {
               thinking_level: thinkingLevel
