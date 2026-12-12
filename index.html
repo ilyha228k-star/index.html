@@ -1371,7 +1371,7 @@ function getCurrentChatHistory() {
         : item.text
     }));
 }
-  async function tryStream(message, level, signal, typing) {
+  async function tryStream(message, level, history, signal, typing) {
   let bubbleEl = null;
   let full = "";
   let streamError = null;
