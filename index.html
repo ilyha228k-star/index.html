@@ -1379,8 +1379,18 @@ async function tryStream(message, level, signal, typing) {
   });
 
   /* Любая проблема ДО первых слов — тихо уходим на обычный /chat */
-  if (!response.ok || !response.body) return { handled: false };
+  if (response.status === 404 || response.status === 405) {
+  return { handled: false };
+}
 
+if (!response.ok) {
+  const data = await response.json().catch(() => ({}));
+  throw new Error(data.error || data.message || "Stream error: " + response.status);
+}
+
+if (!response.body) {
+  throw new Error("Streaming response body is missing");
+}
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buf = "";
