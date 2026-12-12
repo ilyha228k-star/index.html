@@ -1496,7 +1496,7 @@ async function sendMessage() {
   $("agents").style.display = "none";
   $("agentTitle").style.display = "none";
   $("suggestions").style.display = "none";
-
+const history = getCurrentChatHistory();
   addMessage("user", message);
   prompt.value = "";
 
