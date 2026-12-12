@@ -1509,6 +1509,7 @@ const history = getCurrentChatHistory();
   try {    const streamResult = await tryStream(
       message,
       $("thinkingLevel").value,
+    history,
       controller.signal,
       typing
     );
