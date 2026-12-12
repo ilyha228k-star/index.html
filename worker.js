@@ -58,11 +58,11 @@ export default {
     // Диагностика доступных Worker bindings и окружения
 if (url.pathname === "/debug" && request.method === "GET") {
   return json({
-    build: "nexus-debug-2",
-    envNames: Object.keys(env),
-    looksLikeCtx: typeof env.waitUntil === "function",
-    hasKey: Boolean(env.GEMINI_API_KEY)
-  });
+    build: "nexus-debug-3",
+envNames: Object.keys(env),
+looksLikeCtx: typeof env.waitUntil === "function",
+hasKey: Boolean(env.GEMINI_API_KEY),
+hasOpenRouterKey: Boolean(env.OPENROUTER_API_KEY)
 }
 
     if (url.pathname === "/health") {
