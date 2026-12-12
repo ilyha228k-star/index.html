@@ -1430,7 +1430,16 @@ if (!response.body) {
         onLine(line);
       }
     }
-    if (buf.trim()) onLine(buf);
+    buf += decoder.decode();
+
+let nl;
+while ((nl = buf.indexOf("\n")) >= 0) {
+  const line = buf.slice(0, nl);
+  buf = buf.slice(nl + 1);
+  onLine(line);
+}
+
+if (buf.trim()) onLine(buf);
   } catch (e) {
     finalize();
     throw e;
