@@ -32,7 +32,131 @@ if (url.pathname === "/debug" && request.method === "GET") {
     if (url.pathname === "/health") {
       return json({ status: "healthy" });
     }
+    // ===== Streaming: ответ приходит по частям (SSE) =====
+    if (url.pathname === "/chat-stream" && request.method === "POST") {
+      if (!env.GEMINI_API_KEY) {
+        return json({ error: "Gemini API key is missing" }, 500);
+      }
 
+      let data;
+      try {
+        data = await request.json();
+      } catch (e) {
+        return json({ error: "Invalid JSON" }, 400);
+      }
+
+      if (
+        typeof data.message !== "string" ||
+        !data.message.trim() ||
+        data.message.length > 8000
+      ) {
+        return json({ error: "Invalid message" }, 400);
+      }
+
+      const streamLevels = { low: "low", medium: "medium", high: "high" };
+      const streamThinking = streamLevels[data.thinking_level] || "medium";
+
+      let upstream;
+      try {
+        upstream = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/interactions",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": env.GEMINI_API_KEY
+            },
+            body: JSON.stringify({
+              model: "gemini-3.8-flash",
+              input: data.message,
+              store: false,
+              stream: true,
+              generation_config: { thinking_level: streamThinking }
+            })
+          }
+        );
+      } catch (e) {
+        return json({ error: e.message || "Network error" }, 502);
+      }
+
+      if (!upstream.ok || !upstream.body) {
+        const errBody = await upstream.json().catch(() => ({}));
+        return json({
+          error: (errBody.error && errBody.error.message) || "Gemini API error",
+          google_status: upstream.status
+        }, 502);
+      }
+
+      const enc = new TextEncoder();
+      const dec = new TextDecoder();
+      let reader;
+
+      const stream = new ReadableStream({
+        async start(controller) {
+          const send = obj =>
+            controller.enqueue(enc.encode("data: " + JSON.stringify(obj) + "\n\n"));
+
+          const handleLine = line => {
+            if (!line.startsWith("data:")) return;
+            const payload = line.slice(5).trim();
+            if (!payload || payload === "[DONE]") return;
+
+            let ev;
+            try { ev = JSON.parse(payload); } catch (e) { return; }
+
+            if (
+              ev.event_type === "step.delta" &&
+              ev.delta &&
+              ev.delta.type === "text" &&
+              ev.delta.text
+            ) {
+              send({ t: ev.delta.text });
+            } else if (ev.event_type === "error") {
+              send({
+                error: (ev.error && ev.error.message) || "Gemini stream error"
+              });
+            }
+          };
+
+          try {
+            reader = upstream.body.getReader();
+            let buf = "";
+
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+
+              buf += dec.decode(value, { stream: true });
+
+              let nl;
+              while ((nl = buf.indexOf("\n")) >= 0) {
+                const line = buf.slice(0, nl).trim();
+                buf = buf.slice(nl + 1);
+                handleLine(line);
+              }
+            }
+
+            if (buf.trim()) handleLine(buf.trim());
+            send({ done: true });
+          } catch (e) {
+            try { send({ error: e.message || "Stream error" }); } catch (_) {}
+          }
+
+          try { controller.close(); } catch (_) {}
+        },
+        cancel() {
+          try { if (reader) reader.cancel(); } catch (_) {}
+        }
+      });
+
+      return new Response(stream, {
+        headers: {
+          ...cors,
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-store"
+        }
+      });
+    }
     if (url.pathname !== "/chat" || request.method !== "POST") {
       return json({ error: "Not found" }, 404);
     }
